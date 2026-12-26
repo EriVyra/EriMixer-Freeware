@@ -23,10 +23,12 @@ public partial class MainWindow : Window
     private Rect popupWorkArea;
     private readonly Dictionary<string, SessionRow> rows = new();
     private sealed record SessionRow(Border Container, Slider Slider, System.Windows.Controls.Button Mute, TextBlock Percent, List<AudioSessionControl> Sessions);
+    private List<MMDevice> sessionEndpoints = new();
 
     public MainWindow()
     {
         InitializeComponent();
+        IsVisibleChanged += (_, _) => { if (!IsVisible) CloseSelectorPopup(); };
         SizeChanged += (_, _) =>
         {
             if (popupMode && !changingMode && WindowState == WindowState.Normal)
@@ -35,12 +37,12 @@ public partial class MainWindow : Window
         using (var resource = System.Windows.Application.GetResourceStream(new Uri("pack://application:,,,/Assets/EriMixer.ico")).Stream)
             trayIcon = new System.Drawing.Icon(resource);
         Icon = System.Windows.Interop.Imaging.CreateBitmapSourceFromHIcon(trayIcon.Handle, Int32Rect.Empty, System.Windows.Media.Imaging.BitmapSizeOptions.FromEmptyOptions());
-        tray = new Forms.NotifyIcon { Icon = trayIcon, Text = "EriMixer", Visible = true };
+        tray = new Forms.NotifyIcon { Icon = trayIcon, Text = BuildIdentity.IsPreview ? "EriMixer 0.4.0 Preview" : "EriMixer", Visible = true };
         var menu = new Forms.ContextMenuStrip();
         menu.Items.Add("Open standalone window", null, (_, _) => Dispatcher.Invoke(OpenWindow));
         menu.Items.Add("Open popup", null, (_, _) => Dispatcher.Invoke(OpenPopup));
-        menu.Items.Add("Hot Keys…", null, (_, _) => Dispatcher.Invoke(ConfigureHotkey));
-        var startupItem = new Forms.ToolStripMenuItem("Start with Windows");
+        menu.Items.Add("Hot Keys.", null, (_, _) => Dispatcher.Invoke(ConfigureHotkey));
+        var startupItem = new Forms.ToolStripMenuItem("Start with Windows") { Enabled = !BuildIdentity.IsPreview };
         menu.Items.Add(startupItem);
         menu.Opening += (_, _) =>
         {
@@ -113,24 +115,17 @@ public partial class MainWindow : Window
     {
         try
         {
-            using var device = devices.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia);
-            DeviceLabel.Text = device.FriendlyName;
+            DeviceLabel.Text = "All playback devices";
             SessionsPanel.IsEnabled = true;
             SessionsPanel.Opacity = 1;
-            Title = "EriMixer";
-            var grouped = new Dictionary<string, List<AudioSessionControl>>();
-            for (int i = 0; i < device.AudioSessionManager.Sessions.Count; i++)
-            {
-                var session = device.AudioSessionManager.Sessions[i];
-                if (session.State == AudioSessionState.AudioSessionStateExpired) continue;
-                string name;
-                try { name = session.GetProcessID == 0 ? "System Sounds" : Process.GetProcessById((int)session.GetProcessID).ProcessName; }
-                catch { name = $"Audio session {session.GetProcessID}"; }
-                if (!grouped.TryGetValue(name, out var list)) grouped[name] = list = new();
-                list.Add(session);
-            }
+            Title = BuildIdentity.IsPreview ? "EriMixer 0.4.0 Preview" : "EriMixer";
+            var grouped = CollectPlaybackSessions();
             foreach (var old in rows.Keys.Except(grouped.Keys).ToArray())
             {
+                // A stream can briefly disappear while Windows moves it. Keep the
+                // menu's anchor until dismissal or the replacement session arrives.
+                if (selectorPopup?.PlacementTarget is System.Windows.Media.Visual anchor && anchor.IsDescendantOf(rows[old].Container))
+                    continue;
                 SessionsPanel.Children.Remove(rows[old].Container);
                 rows.Remove(old);
             }
@@ -141,26 +136,39 @@ public partial class MainWindow : Window
                     var border = new Border { CornerRadius = new CornerRadius(10), Padding = new Thickness(12), Margin = new Thickness(0, 0, 0, 8) };
                     border.SetResourceReference(Border.BackgroundProperty, "ThemePanelBackground");
                     var stack = new StackPanel();
-                    var title = new TextBlock { Text = FriendlyName(sessions, name), TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = name, FontSize = 14, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 6) };
+                    var displayName = FriendlyName(sessions, AppDisplayName.FromIdentity(name));
+                    var title = new TextBlock { Text = displayName, TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = displayName, FontSize = 14, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 6) };
                     var grid = new Grid();
                     grid.ColumnDefinitions.Add(new ColumnDefinition());
                     grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(46) });
                     grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(65) });
+                    grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(22) });
                     var slider = new Slider { Minimum = 0, Maximum = 100, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 9, 0), IsMoveToPointEnabled = true };
                     var percent = new TextBlock { VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = System.Windows.HorizontalAlignment.Center };
                     var mute = new System.Windows.Controls.Button { Content = "Mute" };
+                    var route = new System.Windows.Controls.Button
+                    {
+                        Content = new System.Windows.Shapes.Path { Data = Geometry.Parse("M 0,0 L 4,4 L 8,0"), StrokeThickness = 1.5, HorizontalAlignment = System.Windows.HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
+                        Padding = new Thickness(3, 7, 3, 7),
+                        ToolTip = "Choose output for this application"
+                    };
+                    ((System.Windows.Shapes.Path)route.Content).SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty, "ThemeText");
+                    System.Windows.Automation.AutomationProperties.SetName(route, displayName + " output device");
                     Grid.SetColumn(slider, 0); Grid.SetColumn(percent, 1); Grid.SetColumn(mute, 2);
-                    grid.Children.Add(slider); grid.Children.Add(percent); grid.Children.Add(mute);
+                    Grid.SetColumn(route, 3);
+                    grid.Children.Add(slider); grid.Children.Add(percent); grid.Children.Add(mute); grid.Children.Add(route);
                     var heading = new DockPanel { Margin = new Thickness(0, 0, 0, 3) };
                     var icon = AppIcon(sessions);
                     if (icon != null) heading.Children.Add(new System.Windows.Controls.Image { Source = icon, Width = 20, Height = 20, Margin = new Thickness(0, 0, 9, 6) });
                     heading.Children.Add(title);
-                    System.Windows.Automation.AutomationProperties.SetName(slider, name + " volume");
-                    System.Windows.Automation.AutomationProperties.SetName(mute, name + " mute");
+                    System.Windows.Automation.AutomationProperties.SetName(slider, displayName + " volume");
+                    System.Windows.Automation.AutomationProperties.SetName(mute, displayName + " mute");
                     stack.Children.Add(heading); stack.Children.Add(grid); border.Child = stack;
                     row = new SessionRow(border, slider, mute, percent, new List<AudioSessionControl>());
                     rows[name] = row;
                     var current = row;
+                    route.Click += (_, _) => OpenApplicationOutputMenu(route, name, current);
+                    route.IsEnabled = sessions.Any(session => session.GetProcessID != 0);
                     slider.ValueChanged += (_, _) =>
                     {
                         current.Percent.Text = $"{(int)slider.Value}%";
@@ -193,9 +201,11 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            Title = "EriMixer — audio unavailable";
-            DeviceLabel.Text = "Audio unavailable · reconnect your output device";
+            Title = "EriMixer - audio unavailable";
+            DeviceLabel.Text = "Audio unavailable � reconnect your output device";
             EmptyState.Text = "No audio output is available.";
+            if (ex is AggregateException)
+                EmptyState.Text = "Windows could not provide application audio sessions. Try running EriMixer from your normal desktop session.";
             EmptyState.Visibility = Visibility.Visible;
             SessionsPanel.IsEnabled = false;
             SessionsPanel.Opacity = 0.2;
@@ -207,7 +217,7 @@ public partial class MainWindow : Window
     {
         row.Mute.Content = muted ? "Unmute" : "Mute";
         row.Mute.SetResourceReference(System.Windows.Controls.Control.BackgroundProperty, muted ? "ThemeMuteActive" : "ThemeButtonBackground");
-        row.Mute.ToolTip = muted ? "Muted — click to restore audio" : "Mute this application";
+        row.Mute.ToolTip = muted ? "Muted - click to restore audio" : "Mute this application";
         row.Slider.Opacity = muted ? 0.45 : 1;
     }
 
@@ -237,6 +247,7 @@ public partial class MainWindow : Window
 
     protected override void OnPreviewKeyDown(System.Windows.Input.KeyEventArgs e)
     {
+        if (selectorPopup?.IsOpen == true && e.Key == System.Windows.Input.Key.Escape) { CloseSelectorPopup(); e.Handled = true; return; }
         if (popupMode && e.Key == System.Windows.Input.Key.Escape) { Hide(); e.Handled = true; }
         base.OnPreviewKeyDown(e);
     }
@@ -312,7 +323,7 @@ public partial class MainWindow : Window
     }
     private void ExitApp()
     {
-        exiting = true; timer.Stop(); hotkey?.Dispose(); tray.Visible = false; tray.Dispose(); trayIcon.Dispose(); devices.Dispose(); Close();
+        exiting = true; CloseSelectorPopup(); ReleasePlaybackSessions(); timer.Stop(); hotkey?.Dispose(); tray.Visible = false; tray.Dispose(); trayIcon.Dispose(); devices.Dispose(); Close();
         System.Windows.Application.Current.Shutdown();
     }
     private void Popup_Click(object sender, RoutedEventArgs e) { if (popupMode) OpenWindow(); else OpenPopup(); }
@@ -326,7 +337,7 @@ public partial class MainWindow : Window
     protected override void OnDeactivated(EventArgs e)
     {
         base.OnDeactivated(e);
-        if (popupMode && !changingMode && !configuringHotkey) Hide();
+        if (popupMode && !changingMode && !configuringHotkey && selectorPopup?.IsOpen != true) Hide();
     }
     protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
     {

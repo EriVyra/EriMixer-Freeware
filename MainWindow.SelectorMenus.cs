@@ -58,6 +58,12 @@ public partial class MainWindow
         {
             if (ReferenceEquals(selectorPopup, popup))
                 selectorPopup = null;
+            // Outside-click dismissal can arrive after owner deactivation.
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                if (popupMode && !IsActive && !changingMode && !configuringHotkey && selectorPopup == null)
+                    Hide();
+            }));
         };
         selectorPopup = popup;
         popup.IsOpen = true;
@@ -88,7 +94,7 @@ public partial class MainWindow
             isSelected ? "ThemeAccent" : "ThemeSelectorBorder");
         var checkMark = new TextBlock
         {
-            Text = "✓",
+            Text = "V",
             FontSize = 11,
             FontWeight = FontWeights.Bold,
             HorizontalAlignment = System.Windows.HorizontalAlignment.Center,

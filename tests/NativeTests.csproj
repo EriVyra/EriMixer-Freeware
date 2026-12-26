@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+ <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0-windows</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable><EnableDefaultCompileItems>false</EnableDefaultCompileItems></PropertyGroup>
+ <ItemGroup><Compile Include="NativeTests.cs" /><Compile Include="../AppOutputRouting.cs" Link="AppOutputRouting.cs" /><Compile Include="../WindowsAppAudioPolicy.cs" Link="WindowsAppAudioPolicy.cs" /></ItemGroup>
+ <ItemGroup Condition="'$(OfflineAudioPath)' == ''"><PackageReference Include="NAudio" Version="2.2.1" /></ItemGroup>
+ <ItemGroup Condition="'$(OfflineAudioPath)' != ''"><Reference Include="NAudio.Core"><HintPath>$(OfflineAudioPath)/NAudio.Core.dll</HintPath></Reference><Reference Include="NAudio.Wasapi"><HintPath>$(OfflineAudioPath)/NAudio.Wasapi.dll</HintPath></Reference></ItemGroup>
+</Project>

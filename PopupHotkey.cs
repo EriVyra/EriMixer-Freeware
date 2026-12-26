@@ -32,7 +32,7 @@ public sealed record HotkeyChoice(uint Modifiers, int VirtualKey)
 
 internal sealed record HotkeyBindings(HotkeyChoice Popup, HotkeyChoice Input, HotkeyChoice Output)
 {
-    public static HotkeyBindings Default => new(HotkeyChoice.Default, HotkeyChoice.Disabled, HotkeyChoice.Disabled);
+    public static HotkeyBindings Default => new(BuildIdentity.IsPreview ? HotkeyChoice.Disabled : HotkeyChoice.Default, HotkeyChoice.Disabled, HotkeyChoice.Disabled);
 }
 
 /// <summary>
@@ -50,8 +50,7 @@ internal sealed class PopupHotkey : IDisposable
     private bool editing;
     private bool disposed;
 
-    private static string DirectoryPath => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "EriMixer");
+    private static string DirectoryPath => BuildIdentity.SettingsDirectory;
     private static string HotkeysPath => Path.Combine(DirectoryPath, "hotkeys.json");
     private static string LegacyPath => Path.Combine(DirectoryPath, "settings.json");
 

@@ -170,9 +170,7 @@ internal static class ThemeManager
     public static bool IsLight => Current == MixerTheme.LightMode;
 
     public static System.Windows.Media.Color WindowColor => GetColor("ThemeWindowBackground");
-    private static string SettingsPath => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "EriMixer", "theme.json");
+    private static string SettingsPath => Path.Combine(BuildIdentity.SettingsDirectory, "theme.json");
 
     private static Dictionary<string, string> Override(Dictionary<string, string> values)
     {

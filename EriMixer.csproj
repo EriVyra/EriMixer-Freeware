@@ -7,13 +7,24 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>EriMixer</AssemblyName>
-    <Version>0.3.0</Version>
-    <FileVersion>0.3.0.0</FileVersion>
+    <Version>0.4.0</Version>
+    <FileVersion>0.4.0.0</FileVersion>
     <Product>EriMixer</Product>
     <Company>EriVyra</Company>
     <ApplicationIcon>Assets\EriMixer.ico</ApplicationIcon>
   </PropertyGroup>
-  <ItemGroup><PackageReference Include="NAudio" Version="2.2.1" /></ItemGroup>
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <DebugType>none</DebugType>
+    <DebugSymbols>false</DebugSymbols>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(RoutingPreview)' == 'true'">
+    <AssemblyName>EriMixer.Preview</AssemblyName>
+    <DefineConstants>$(DefineConstants);ERIMIXER_PREVIEW</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup><Compile Remove="tests/**/*.cs" /><Page Remove="tests/**/*.xaml" /></ItemGroup>
+  <ItemGroup Condition="'$(OfflineAudioPath)' == ''"><PackageReference Include="NAudio" Version="2.2.1" /></ItemGroup>
+  <ItemGroup Condition="'$(OfflineAudioPath)' != ''"><Reference Include="NAudio.Core"><HintPath>$(OfflineAudioPath)/NAudio.Core.dll</HintPath></Reference><Reference Include="NAudio.Wasapi"><HintPath>$(OfflineAudioPath)/NAudio.Wasapi.dll</HintPath></Reference></ItemGroup>
   <ItemGroup><Resource Include="Assets\EriMixer.ico" /></ItemGroup>
   <ItemGroup><Resource Include="Assets\EryMixerEmblem.png" /></ItemGroup>
+  <ItemGroup><None Update="THIRD-PARTY-NOTICES.txt" CopyToPublishDirectory="PreserveNewest" /></ItemGroup>
 </Project>

@@ -1,6 +1,6 @@
 param(
     [string]$Payload = (Join-Path $PSScriptRoot 'publish'),
-    [string]$Output = (Join-Path $PSScriptRoot 'EriMixer-0.3.0-x64.msi')
+    [string]$Output = (Join-Path $PSScriptRoot 'EriMixer-0.4.0-x64.msi')
 )
 $ErrorActionPreference = 'Stop'
 $Payload = (Resolve-Path -LiteralPath $Payload).Path
@@ -55,6 +55,9 @@ $schemas = @(
     'CREATE TABLE `InstallExecuteSequence` (`Action` CHAR(72) NOT NULL, `Condition` CHAR(255), `Sequence` SHORT PRIMARY KEY `Action`)',
     'CREATE TABLE `InstallUISequence` (`Action` CHAR(72) NOT NULL, `Condition` CHAR(255), `Sequence` SHORT PRIMARY KEY `Action`)',
     'CREATE TABLE `LaunchCondition` (`Condition` CHAR(255) NOT NULL, `Description` CHAR(255) NOT NULL LOCALIZABLE PRIMARY KEY `Condition`)',
+    'CREATE TABLE `AppSearch` (`Property` CHAR(72) NOT NULL, `Signature_` CHAR(72) NOT NULL PRIMARY KEY `Property`,`Signature_`)',
+    'CREATE TABLE `Signature` (`Signature` CHAR(72) NOT NULL, `FileName` CHAR(255) NOT NULL, `MinVersion` CHAR(20), `MaxVersion` CHAR(20), `MinSize` LONG, `MaxSize` LONG, `MinDate` LONG, `MaxDate` LONG, `Languages` CHAR(255) PRIMARY KEY `Signature`)',
+    'CREATE TABLE `RegLocator` (`Signature_` CHAR(72) NOT NULL, `Root` SHORT NOT NULL, `Key` CHAR(255) NOT NULL, `Name` CHAR(255), `Type` SHORT PRIMARY KEY `Signature_`)',
     'CREATE TABLE `Upgrade` (`UpgradeCode` CHAR(38) NOT NULL, `VersionMin` CHAR(20), `VersionMax` CHAR(20), `Language` CHAR(255), `Attributes` SHORT NOT NULL, `Remove` CHAR(255), `ActionProperty` CHAR(72) NOT NULL PRIMARY KEY `UpgradeCode`,`VersionMin`,`VersionMax`,`Language`,`Attributes`)'
 )
 foreach ($schema in $schemas) {
@@ -63,16 +66,16 @@ foreach ($schema in $schemas) {
     Sql $schema
 }
 $properties = [ordered]@{
-    ProductCode = '{B86D4148-CFD1-4B44-9B9B-1C511A344CA6}'
+    ProductCode = '{CD5DD5DF-0F70-4E4A-A79C-C1F5E4A1961D}'
     UpgradeCode = '{A7A6A038-F5C0-4F04-B477-774D5C72C76D}'
     ProductName = 'EriMixer'
-    ProductVersion = '0.3.0'
+    ProductVersion = '0.4.0'
     Manufacturer = 'EriVyra'
     ProductLanguage = '1033'
     INSTALLLEVEL = '1'
     ARPNOMODIFY = '1'
     ARPPRODUCTICON = 'EriMixerIcon'
-    ARPCOMMENTS = 'EriMixer 0.3.0 freeware. Requires .NET 8 Desktop Runtime (x64). Optional sign-in startup.'
+    ARPCOMMENTS = 'EriMixer 0.4.0 freeware. Requires .NET 8 Desktop Runtime (x64). Optional sign-in startup.'
 }
 foreach ($entry in $properties.GetEnumerator()) { Row 'Property' @($entry.Key, $entry.Value) }
 Row 'Directory' @('TARGETDIR', $null, 'SourceDir')
@@ -83,11 +86,16 @@ Row 'Directory' @('ProgramMenuFolder', 'TARGETDIR', '.')
 Row 'Directory' @('MenuFolder', 'ProgramMenuFolder', 'EriMixer')
 Row 'Feature' @('Main', $null, 'EriMixer', 'Mixer, Start menu shortcut, and Windows startup', 1, 1, 'INSTALLFOLDER', 0)
 Row 'LaunchCondition' @('VersionNT64', 'EriMixer requires 64-bit Windows and the .NET 8 Desktop Runtime (x64).')
-Row 'Upgrade' @($properties.UpgradeCode, $null, '0.3.0', $null, 1, 'ALL', 'PREVIOUSVERSIONS')
-Row 'Property' @('PREVIOUSVERSIONS', '')
+Row 'Upgrade' @($properties.UpgradeCode, $null, '0.4.0', $null, 513, 'ALL', 'PREVIOUSVERSIONS')
+Row 'Property' @('SecureCustomProperties', 'PREVIOUSVERSIONS;NEWERVERSION;ERIMIXERSTARTUP')
+Row 'Upgrade' @($properties.UpgradeCode, '0.4.0', $null, $null, 2, $null, 'NEWERVERSION')
+Row 'LaunchCondition' @('Installed OR NOT NEWERVERSION', 'A newer EriMixer version is already installed.')
+Row 'AppSearch' @('ERIMIXERSTARTUP', 'StartupPreference')
+Row 'RegLocator' @('StartupPreference', 1, 'Software\Microsoft\Windows\CurrentVersion\Run', 'EriMixer', 18)
 
 $files = @(Get-ChildItem -LiteralPath $Payload -File | Where-Object { $_.Extension -ne '.pdb' } | Sort-Object Name)
 if ($files.Name -notcontains 'EriMixer.exe') { throw 'Published EriMixer.exe is missing.' }
+if ((Get-Item -LiteralPath (Join-Path $Payload 'EriMixer.exe')).VersionInfo.FileVersion -ne '0.4.0.0' -or $files.Name -like 'EriMixer.Preview*') { throw 'Expected production v0.4.0 payload.' }
 $cabinetPath = Join-Path $buildDirectory 'payload.cab'
 $ddf = [Collections.Generic.List[string]]::new()
 $ddf.Add('.OPTION EXPLICIT')
@@ -121,7 +129,7 @@ Row 'Media' @(1, $files.Count, $null, '#payload.cab', $null, $null)
 Add-Stream '_Streams' 'payload.cab' $cabinetPath
 Add-Stream 'Icon' 'EriMixerIcon' (Join-Path $PSScriptRoot 'Assets\EriMixer.ico')
 
-Row 'Component' @('Startup', '{2D09C47B-B579-4162-9B24-D3DD174A1A77}', 'INSTALLFOLDER', 260, $null, 'StartupRun')
+Row 'Component' @('Startup', '{2D09C47B-B579-4162-9B24-D3DD174A1A77}', 'INSTALLFOLDER', 260, 'NOT PREVIOUSVERSIONS OR ERIMIXERSTARTUP', 'StartupRun')
 Row 'FeatureComponents' @('Main', 'Startup')
 Row 'Registry' @('StartupRun', 1, 'Software\Microsoft\Windows\CurrentVersion\Run', 'EriMixer', ('"[#' + $exeId + ']" --startup'), 'Startup')
 Row 'Shortcut' @('StartMenu', 'MenuFolder', 'EriMixer', $exeComponent, ('[#' + $exeId + ']'), $null, 'EriMixer volume mixer', $null, 'EriMixerIcon', 0, 1, 'INSTALLFOLDER')
@@ -130,7 +138,7 @@ Row 'RemoveFile' @('RemoveInstallFolder', $exeComponent, $null, 'INSTALLFOLDER',
 
 $actions = [ordered]@{
     LaunchConditions = 100; CostInitialize = 800; FileCost = 900; CostFinalize = 1000
-    FindRelatedProducts = 25; InstallValidate = 1400; InstallInitialize = 1500
+    FindRelatedProducts = 25; AppSearch = 50; InstallValidate = 1400; InstallInitialize = 1500
     RemoveExistingProducts = 1550; ProcessComponents = 1600
     MigrateFeatureStates = 1200
     UnpublishFeatures = 1800; RemoveRegistryValues = 2600; RemoveShortcuts = 3200
@@ -139,11 +147,11 @@ $actions = [ordered]@{
     RegisterProduct = 6100; PublishFeatures = 6300; PublishProduct = 6400; InstallFinalize = 6600
 }
 foreach ($entry in $actions.GetEnumerator()) { Row 'InstallExecuteSequence' @($entry.Key, $null, [int]$entry.Value) }
-foreach ($action in @('FindRelatedProducts', 'LaunchConditions', 'CostInitialize', 'FileCost', 'CostFinalize')) { Row 'InstallUISequence' @($action, $null, [int]$actions[$action]) }
+foreach ($action in @('FindRelatedProducts', 'AppSearch', 'LaunchConditions', 'CostInitialize', 'FileCost', 'CostFinalize')) { Row 'InstallUISequence' @($action, $null, [int]$actions[$action]) }
 Row 'InstallUISequence' @('ExecuteAction', $null, 1300)
 Invoke-Com $database 'Commit'
 $summary = $database.GetType().InvokeMember('SummaryInformation', [Reflection.BindingFlags]::GetProperty, $null, $database, @(20))
-foreach ($pair in @(@(1,1252), @(2,'Installation Database'), @(3,'EriMixer 0.3.0'), @(4,'EriVyra'), @(7,'x64;1033'), @(9,('{' + [guid]::NewGuid().ToString().ToUpperInvariant() + '}')), @(14,200), @(15,10), @(18,'EriMixer package builder'))) {
+foreach ($pair in @(@(1,1252), @(2,'Installation Database'), @(3,'EriMixer 0.4.0'), @(4,'EriVyra'), @(7,'x64;1033'), @(9,('{' + [guid]::NewGuid().ToString().ToUpperInvariant() + '}')), @(14,200), @(15,10), @(18,'EriMixer package builder'))) {
     Set-Com $summary 'Property' @([int]$pair[0], $pair[1])
 }
 Invoke-Com $summary 'Persist'

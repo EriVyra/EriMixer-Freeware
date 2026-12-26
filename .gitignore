@@ -32,3 +32,13 @@ settings.json
 .DS_Store
 Thumbs.db
 Desktop.ini
+
+.dotnet-preview/
+preview/
+
+# Additional user-specific settings and debug artifacts
+hotkeys.json
+theme.json
+*.pdb
+published/
+release/

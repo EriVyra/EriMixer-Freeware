@@ -1,0 +1,4 @@
+<Project Sdk="Microsoft.NET.Sdk">
+ <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0-windows</TargetFramework><UseWPF>true</UseWPF><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable><EnableDefaultCompileItems>false</EnableDefaultCompileItems><DefineConstants>ERIMIXER_PREVIEW</DefineConstants></PropertyGroup>
+ <ItemGroup><Compile Include="SelectorTests.cs" /><Compile Include="../MainWindow.SelectorMenus.cs" Link="MainWindow.SelectorMenus.cs" /><Compile Include="../ThemeManager.cs" Link="ThemeManager.cs" /><Compile Include="../BuildIdentity.cs" Link="BuildIdentity.cs" /></ItemGroup>
+</Project>

@@ -10,23 +10,23 @@ public partial class App : System.Windows.Application
     protected override void OnStartup(StartupEventArgs e)
     {
         bool startup = e.Args.Contains("--startup", StringComparer.OrdinalIgnoreCase);
-        instanceMutex = new System.Threading.Mutex(true, @"Local\EriMixer.Instance", out ownsMutex);
+        instanceMutex = new System.Threading.Mutex(true, @"Local\" + BuildIdentity.Name + ".Instance", out ownsMutex);
         if (!ownsMutex)
         {
             if (!startup)
             {
-                try { using var existing = System.Threading.EventWaitHandle.OpenExisting(@"Local\EriMixer.Show"); existing.Set(); }
+                try { using var existing = System.Threading.EventWaitHandle.OpenExisting(@"Local\" + BuildIdentity.Name + ".Show"); existing.Set(); }
                 catch (System.Threading.WaitHandleCannotBeOpenedException) { }
             }
             Shutdown();
             return;
         }
-        showRequest = new System.Threading.EventWaitHandle(false, System.Threading.EventResetMode.AutoReset, @"Local\EriMixer.Show");
+        showRequest = new System.Threading.EventWaitHandle(false, System.Threading.EventResetMode.AutoReset, @"Local\" + BuildIdentity.Name + ".Show");
         DispatcherUnhandledException += (_, args) =>
         {
             try
             {
-                var folder = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "EriMixer");
+                var folder = BuildIdentity.SettingsDirectory;
                 System.IO.Directory.CreateDirectory(folder);
                 System.IO.File.WriteAllText(System.IO.Path.Combine(folder, "last-error.txt"), args.Exception.ToString());
             }

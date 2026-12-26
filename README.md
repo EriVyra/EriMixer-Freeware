@@ -12,7 +12,7 @@
 
 EriMixer brings per-application volume, default audio-device controls, and quick shortcuts into one focused Windows utility. It is freeware: all features are included, with no ads or telemetry. Ko-fi support is optional.
 
-> **Release status:** EriMixer v0.3.0 Release Candidate 1 is available on the [release download page](https://github.com/EriVyra/EriMixer-Freeware/releases/tag/v0.3.0-rc.1).
+> **Release status:** v0.4.0 source includes per-application output routing. Download published installers from the [Releases page](https://github.com/EriVyra/EriMixer-Freeware/releases).
 
 ## Why EriMixer
 
@@ -24,6 +24,7 @@ It is designed as a small, direct desktop tool. No account, subscription, featur
 
 - Adjust or mute volume for individual applications
 - Choose default input and output devices
+- Select an output device for each application independently, or use Default (System)
 - Configure global hotkeys to open the mixer and cycle devices
 - Switch between a standard window and a compact popup
 - Choose from four colour themes
@@ -34,7 +35,7 @@ It is designed as a small, direct desktop tool. No account, subscription, featur
 
 1. Open the [Releases page](https://github.com/EriVyra/EriMixer-Freeware/releases) and download the Windows x64 MSI when it is available.
 2. Verify the MSI against the SHA-256 value in SHA256SUMS.txt.
-3. Open the MSI and follow Windows Installer. The per-user install does not require administrator elevation and supports upgrading v0.2.0.
+3. Open the MSI and follow Windows Installer. The per-user install does not require administrator elevation; quit any running EriMixer instance first.
 4. EriMixer requires the **.NET 8 Desktop Runtime (x64)**. It is not bundled with the installer.
 5. To uninstall, use **Settings → Apps → Installed apps → EriMixer → Uninstall**. Your settings remain in %LOCALAPPDATA%\EriMixer.
 
@@ -42,11 +43,11 @@ The MSI and app are unsigned. Windows may show a SmartScreen or unknown-publishe
 
 ## Portable version
 
-Download EriMixer-0.3.0-portable-x64.zip from Releases, verify its checksum, extract it to a writable folder, then run EriMixer.exe. Portable mode does not create an uninstall entry. Exit the tray copy before switching between portable and installed copies.
+Download EriMixer-0.4.0-portable-x64.zip from Releases, verify its checksum, extract it to a writable folder, then run EriMixer.exe. Portable mode does not create an uninstall entry. Exit the tray copy before switching between portable and installed copies.
 
 ## Compatibility and verification
 
-EriMixer is built for Windows 11 x64. Eri has verified MSI installation and upgrade, themes, hotkeys, output-device cycling, and uninstall. The portable build also opens successfully. Input-device cycling still needs testing with at least two microphones; with one active microphone, cycling cannot demonstrate a change. Startup and tray behavior still need end-user checks.
+EriMixer is built for Windows 11 x64. The final v0.4.0 package passed installation/upgrade and routing smoke checks. Input switching needs testing with two active microphones; direct v0.3.0 upgrade, startup-on upgrade, repair/uninstall and full portable workflow have not been individually revalidated this release cycle.
 
 ## Support
 
@@ -54,4 +55,4 @@ EriMixer is free to use with no purchase requirement. If you find it useful, you
 
 ## Build from source
 
-The project targets .NET 8 WPF. Windows CI builds and validates the application, per-user x64 MSI, portable ZIP, and SHA-256 checksums. See [release notes](RELEASE_NOTES_v0.3.0.md) and the [release-candidate QA checklist](RELEASE_CANDIDATE_QA.md).
+The project targets .NET 8 WPF. Windows CI builds and validates the application, per-user x64 MSI, portable ZIP, and SHA-256 checksums. See [v0.4.0 release notes](RELEASE_NOTES_v0.4.0.md), [privacy information](PRIVACY.md) and [third-party notices](THIRD-PARTY-NOTICES.txt).
